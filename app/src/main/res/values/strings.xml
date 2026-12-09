@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ALPHA SIGNAL LAB</string>
+    <string name="hint_graphs">Графики показывают сформированный PCM до AudioTrack, а не измеренный аналоговый сигнал на выходе JBL. Амплитуда в процентах — цифровая шкала, не вольты.</string>
+    <string name="hint_hf">Высокая частота: Bluetooth A2DP может кодировать и искажать поток. Считайте результат экспериментальным.</string>
+    <string name="hint_safety">Громкость при старте 0 % и растёт плавно. STOP действует мгновенно. Не подавайте сигнал на вход, пока не убедитесь в уровне.</string>
+</resources>

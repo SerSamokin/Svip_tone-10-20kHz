@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="modes">
+        <item>SINUSOID</item>
+        <item>SWEEP</item>
+        <item>MULTITONE</item>
+        <item>BEARING DEFECT</item>
+    </string-array>
+
+    <string-array name="waves">
+        <item>Синус</item>
+        <item>Меандр</item>
+        <item>Треугольник</item>
+        <item>Пила</item>
+        <item>Белый шум</item>
+    </string-array>
+
+    <string-array name="period_units">
+        <item>мкс</item>
+        <item>мс</item>
+    </string-array>
+
+    <string-array name="sweep_scales">
+        <item>линейный</item>
+        <item>логарифмический</item>
+    </string-array>
+</resources>

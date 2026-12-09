@@ -1,0 +1,136 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PATH: ${{ github.workspace }}/signing/keystore.p12
+      KEYSTORE_PASS: alphasignal-app
+      KEY_ALIAS: alphasignal
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Восстановить ключ подписи из кэша
+        uses: actions/cache@v4
+        with:
+          path: signing/keystore.p12
+          key: alphasignal-signing-key-v1
+
+      - name: Создать постоянный ключ, если его нет
+        run: |
+          mkdir -p signing
+          if [ ! -f signing/keystore.p12 ]; then
+            keytool -genkeypair -v -keystore signing/keystore.p12 -storetype PKCS12 \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10950 \
+              -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" \
+              -dname "CN=AlphaSignalLab, O=Sergey Samokhin, C=RU"
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Собрать release APK
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log
+
+      - name: Автоматические тесты
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon 2>&1 | tee -a build.log
+
+      - name: Отчёт тестов
+        if: always()
+        run: |
+          python3 - <<'PY' > test-report.txt
+          import glob, xml.etree.ElementTree as ET
+          files = sorted(glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'))
+          total = fail = skip = 0
+          lines = []
+          for f in files:
+              r = ET.parse(f).getroot()
+              n = int(r.get('tests', 0))
+              fa = int(r.get('failures', 0)) + int(r.get('errors', 0))
+              sk = int(r.get('skipped', 0))
+              total += n; fail += fa; skip += sk
+              lines.append('%s: tests=%d failures=%d skipped=%d' % (r.get('name'), n, fa, sk))
+              for tc in r.findall('testcase'):
+                  ok = tc.find('failure') is None and tc.find('error') is None
+                  msg = ''
+                  if not ok:
+                      node = tc.find('failure') if tc.find('failure') is not None else tc.find('error')
+                      msg = ' :: ' + (node.get('message') or '').replace('\n', ' ')[:300]
+                  lines.append('  [%s] %s (%ss)%s' % ('ok' if ok else 'FAIL', tc.get('name'), tc.get('time'), msg))
+          print('SUMMARY tests=%d failures=%d skipped=%d' % (total, fail, skip))
+          print('\n'.join(lines))
+          PY
+          cat test-report.txt
+
+      - name: Подготовить APK
+        run: |
+          set -euo pipefail
+          SRC=app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$SRC" | head -6
+          mkdir -p out
+          cp "$SRC" out/AlphaSignalLab-0.1.0.apk
+          unzip -l out/AlphaSignalLab-0.1.0.apk | grep -E "classes.dex|resources.arsc|AndroidManifest|lib/" | head -8
+          sha256sum out/AlphaSignalLab-0.1.0.apk | tee apk.sha256
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: alphasignal-apk
+          path: |
+            out/AlphaSignalLab-0.1.0.apk
+            test-report.txt
+          if-no-files-found: error
+
+      - name: Опубликовать в Releases
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: Alpha Signal Lab 0.1.0
+          body: |
+            Генератор испытательных сигналов для проверки тракта виброанализатора.
+
+            - SINUSOID: 100/500/1000/5000/10000 Гц, ручная частота 10–20000 Гц,
+              период ↔ частота, фаза, плавный старт с 0 %.
+            - SWEEP: линейный и логарифмический, пресеты A/B/C.
+            - MULTITONE: шесть гармоник с настройкой частоты, амплитуды и фазы.
+            - BEARING DEFECT: вращение, удары дефекта, затухающий резонанс,
+              шум с фиксированным seed.
+            - Формы: синус, меандр, треугольник, пила, белый шум.
+            - График PCM и FFT-спектр, индикатор клиппинга.
+
+            SOFTWARE VERIFIED / HARDWARE NOT TESTED.
+          files: out/AlphaSignalLab-0.1.0.apk
+
+      - name: Сохранить логи и отчёт в ветку ci-artifacts
+        if: always()
+        run: |
+          git config user.email "ci@alphasignal.local"
+          git config user.name "alphasignal-ci"
+          git checkout -B ci-artifacts
+          touch test-report.txt
+          cp build.log ci_build.log || echo "нет build.log" > ci_build.log
+          git add -f test-report.txt ci_build.log
+          git commit -m "ci artifacts" || true
+          git push -f origin ci-artifacts
