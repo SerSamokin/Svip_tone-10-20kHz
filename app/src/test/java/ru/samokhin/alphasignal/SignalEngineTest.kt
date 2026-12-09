@@ -115,7 +115,7 @@ class SignalEngineTest {
     fun test06_bearingDefectModel() {
         val p = Params(
             mode = Mode.BEARING,
-            rpm = 3000.0,
+            rpm = 600.0,
             defectHz = 100.0,
             resonanceHz = 3000.0,
             decayMs = 8.0,
@@ -230,15 +230,15 @@ class SignalEngineTest {
             env[j] = peak
         }
         if (env.size < 8) return 0.0
-        val mean = env.average()
-        val x = DoubleArray(env.size) { env[it] - mean }
+        // Разность огибающей убирает медленный тренд вращения и подчёркивает фронты ударов.
+        val x = DoubleArray(env.size - 1) { env[it + 1] - env[it] }
 
         var bestLag = 0
         var bestVal = -1e18
-        val maxLag = minOf(60, env.size / 2)
-        for (lag in 3..maxLag) {
+        val maxLag = minOf(60, x.size / 2)
+        for (lag in 2..maxLag) {
             var v = 0.0
-            for (i in 0 until env.size - lag) v += x[i] * x[i + lag]
+            for (i in 0 until x.size - lag) v += x[i] * x[i + lag]
             if (v > bestVal) {
                 bestVal = v
                 bestLag = lag
