@@ -130,8 +130,8 @@ class SignalEngineTest {
         val peak = peakHz(s)
         assertEquals("резонанс 3 кГц в спектре: $peak", 3000.0, peak, 120.0)
 
-        val bursts = countBursts(s)
-        assertTrue("удары дефекта 100 Гц: $bursts", bursts in 12..20)
+        val periodMs = modulationPeriodMs(s)
+        assertEquals("период ударов 100 Гц: $periodMs мс", 10.0, periodMs, 2.0)
         assertEquals(0L, e.clippedSamples)
     }
 
@@ -220,31 +220,30 @@ class SignalEngineTest {
         return crossings / seconds
     }
 
-    /** Считает удары как локальные максимумы огибающей (окно 1 мс). */
-    private fun countBursts(s: DoubleArray): Int {
+    /** Период модуляции огибающей по автокорреляции, мс. */
+    private fun modulationPeriodMs(s: DoubleArray): Double {
         val win = 48 // 1 мс при 48 кГц
-        val env = ArrayList<Double>(s.size / win + 2)
-        var i = 0
-        while (i + win <= s.size) {
+        val env = DoubleArray(s.size / win)
+        for (j in env.indices) {
             var peak = 0.0
-            for (k in i until i + win) if (abs(s[k]) > peak) peak = abs(s[k])
-            env.add(peak)
-            i += win
+            for (k in j * win until (j + 1) * win) if (abs(s[k]) > peak) peak = abs(s[k])
+            env[j] = peak
         }
-        if (env.size < 3) return 0
-        var max = 0.0
-        for (v in env) if (v > max) max = v
-        if (max <= 0.0) return 0
+        if (env.size < 8) return 0.0
+        val mean = env.average()
+        val x = DoubleArray(env.size) { env[it] - mean }
 
-        var count = 0
-        var last = -100
-        for (j in 1 until env.size - 1) {
-            val isPeak = env[j] >= env[j - 1] && env[j] > env[j + 1] && env[j] > max * 0.5
-            if (isPeak && j - last >= 3) {
-                count++
-                last = j
+        var bestLag = 0
+        var bestVal = -1e18
+        val maxLag = minOf(60, env.size / 2)
+        for (lag in 3..maxLag) {
+            var v = 0.0
+            for (i in 0 until env.size - lag) v += x[i] * x[i + lag]
+            if (v > bestVal) {
+                bestVal = v
+                bestLag = lag
             }
         }
-        return count
+        return bestLag * win * 1000.0 / fs
     }
 }
