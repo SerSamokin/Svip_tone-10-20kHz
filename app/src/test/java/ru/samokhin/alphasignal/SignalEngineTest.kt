@@ -220,29 +220,30 @@ class SignalEngineTest {
         return crossings / seconds
     }
 
-    /** Считает импульсные выбросы огибающей (удары дефекта) с гистерезисом. */
+    /** Считает удары как локальные максимумы огибающей (окно 1 мс). */
     private fun countBursts(s: DoubleArray): Int {
-        if (s.isEmpty()) return 0
-        var max = 0.0
-        for (v in s) if (abs(v) > max) max = abs(v)
-        if (max <= 0.0) return 0
-        val high = max * 0.7
-        val low = max * 0.35
-
         val win = 48 // 1 мс при 48 кГц
-        var count = 0
-        var above = false
+        val env = ArrayList<Double>(s.size / win + 2)
         var i = 0
-        while (i + win < s.size) {
+        while (i + win <= s.size) {
             var peak = 0.0
             for (k in i until i + win) if (abs(s[k]) > peak) peak = abs(s[k])
-            if (!above && peak > high) {
-                count++
-                above = true
-            } else if (above && peak < low) {
-                above = false
-            }
+            env.add(peak)
             i += win
+        }
+        if (env.size < 3) return 0
+        var max = 0.0
+        for (v in env) if (v > max) max = v
+        if (max <= 0.0) return 0
+
+        var count = 0
+        var last = -100
+        for (j in 1 until env.size - 1) {
+            val isPeak = env[j] >= env[j - 1] && env[j] > env[j + 1] && env[j] > max * 0.5
+            if (isPeak && j - last >= 3) {
+                count++
+                last = j
+            }
         }
         return count
     }
