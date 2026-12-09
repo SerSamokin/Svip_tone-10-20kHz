@@ -259,16 +259,16 @@ class MainActivity : Activity() {
     // --------------------------------------------------------------- слушатели
 
     private fun setupListeners() {
-        spMode.setOnItemSelectedListener = simpleListener { pos ->
+        spMode.onItemSelectedListener = simpleListener { pos ->
             params.mode = Mode.values()[pos.coerceIn(0, Mode.values().size - 1)]
             applyVisibility()
             schedulePreview()
         }
-        spWave.setOnItemSelectedListener = simpleListener { pos ->
+        spWave.onItemSelectedListener = simpleListener { pos ->
             params.wave = Wave.values()[pos.coerceIn(0, Wave.values().size - 1)]
             schedulePreview()
         }
-        spSweepScale.setOnItemSelectedListener = simpleListener { pos ->
+        spSweepScale.onItemSelectedListener = simpleListener { pos ->
             params.sweepScale = if (pos == 1) SweepScale.LOG else SweepScale.LINEAR
             schedulePreview()
         }
@@ -293,7 +293,7 @@ class MainActivity : Activity() {
                 schedulePreview()
             }
         })
-        spPeriodUnit.setOnItemSelectedListener = simpleListener {
+        spPeriodUnit.onItemSelectedListener = simpleListener {
             syncPeriodField()
         }
 
