@@ -35,7 +35,7 @@ class Transport {
     }
 
     fun stop(reasonWasBt: Boolean = false): Boolean {
-        if (state == State.IDLE) return false
+        if (!isPlaying) return false
         set(if (reasonWasBt) State.STOPPED_BT_LOST else State.STOPPED_BY_USER)
         return true
     }

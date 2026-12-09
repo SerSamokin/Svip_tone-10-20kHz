@@ -130,7 +130,7 @@ class SignalEngineTest {
         val peak = peakHz(s)
         assertEquals("резонанс 3 кГц в спектре: $peak", 3000.0, peak, 120.0)
 
-        val bursts = countBursts(s, 0.5)
+        val bursts = countBursts(s)
         assertTrue("удары дефекта 100 Гц: $bursts", bursts in 12..20)
         assertEquals(0L, e.clippedSamples)
     }
@@ -221,13 +221,13 @@ class SignalEngineTest {
     }
 
     /** Считает импульсные выбросы огибающей (удары дефекта) с гистерезисом. */
-    private fun countBursts(s: DoubleArray, threshold: Double): Int {
+    private fun countBursts(s: DoubleArray): Int {
         if (s.isEmpty()) return 0
         var max = 0.0
         for (v in s) if (abs(v) > max) max = abs(v)
         if (max <= 0.0) return 0
-        val high = max * threshold
-        val low = high * 0.5
+        val high = max * 0.7
+        val low = max * 0.35
 
         val win = 48 // 1 мс при 48 кГц
         var count = 0
